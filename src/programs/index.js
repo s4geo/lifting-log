@@ -1,7 +1,9 @@
 import { program as arnold6 } from "./arnold6";
-import { program as arnold6v1 } from "./arnold6.v1";
+import { program as arnold6v1 } from "./arnold6.v1";          // frozen — delete this line and its entry below if the file isn't in your repo
 import { program as arnoldGym6 } from "./arnoldgym6";
-import { program as upperLower } from "./template";
+import { program as arnoldGym6v1 } from "./arnoldgym6.v1";    // frozen
+import { program as arnieJunior } from "./arniejunior";
+import { program as upperLower } from "./template";           // example — delete this line and its entry below if you removed the file
 
 /*
  * Registry of every programme you can start a cycle from.
@@ -11,20 +13,22 @@ import { program as upperLower } from "./template";
  * history can always be rendered with the definition it was performed under.
  */
 export const PROGRAMS = {
-  [`${arnold6.id}@${arnold6.version}`]: arnold6,
-  [`${arnold6v1.id}@${arnold6v1.version}`]: arnold6v1,   // kept so v1 history still renders
   [`${arnoldGym6.id}@${arnoldGym6.version}`]: arnoldGym6,
+  [`${arnoldGym6v1.id}@${arnoldGym6v1.version}`]: arnoldGym6v1,
+  [`${arnieJunior.id}@${arnieJunior.version}`]: arnieJunior,
+  [`${arnold6.id}@${arnold6.version}`]: arnold6,
+  [`${arnold6v1.id}@${arnold6v1.version}`]: arnold6v1,
   [`${upperLower.id}@${upperLower.version}`]: upperLower,
 };
 
 export const programKey = (id, version) => `${id}@${version}`;
 export const getProgram = (id, version) => PROGRAMS[programKey(id, version)] || null;
 
-/* Latest version of each distinct programme — what you can start today. */
 /* Is there a newer version of the programme this cycle is running? */
 export const latestVersionOf = (id) =>
   Math.max(...Object.values(PROGRAMS).filter((p) => p.id === id).map((p) => p.version));
 
+/* Latest version of each distinct programme — what you can start today. */
 export const startablePrograms = () => {
   const best = {};
   Object.values(PROGRAMS).forEach((p) => {
@@ -51,8 +55,8 @@ export function groupsFor(day) {
 
 /*
  * Global exercise catalogue, assembled from every registered programme.
- * This is what lets a back squat logged under one programme sit on the same
- * trend line as one logged under another.
+ * This is what lets a lift logged under one programme sit on the same trend
+ * line as the same lift under another.
  */
 export const EXERCISES = (() => {
   const out = {};
@@ -76,6 +80,5 @@ export function sessionLabel(session, program) {
 }
 
 export function modeLabel(mode, program) {
-  const p = program;
-  return p?.modes?.[mode]?.label || (mode ? mode.charAt(0).toUpperCase() + mode.slice(1) : "Cardio");
+  return program?.modes?.[mode]?.label || (mode ? mode.charAt(0).toUpperCase() + mode.slice(1) : "Cardio");
 }

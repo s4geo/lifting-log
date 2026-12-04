@@ -1,118 +1,145 @@
 /*
  * Weight suggestions from your own history.
  *
- * The rule matches how the block is written: hit the TOP of the prescribed
- * rep range on EVERY set, and you've earned the next weight. Anything less
- * and you repeat the weight, chasing reps.
+ * Double progression: hit the TOP of the prescribed rep range on EVERY set and
+ * you've earned the next weight. Short of that you repeat the weight and chase
+ * reps — which is the normal state, not a problem.
  *
- * Increments live here rather than in the programme definition, because how
- * much you can add to a barbell is a fact about the movement and your gym —
- * not part of the prescription. Keeping it separate means tuning these never
- * bumps a programme version.
+ * A deload is only proposed on real evidence of stalling: reps going backwards
+ * or flat over several sessions at the same weight, or failing to reach even
+ * the BOTTOM of the range twice running. Improving within the range is
+ * progress and is never treated as a stall.
+ *
+ * Increments are the real step for that movement in your gym, taken from what
+ * you've actually logged. Every suggestion is rounded onto that grid, so you
+ * never get told to load 21.6 kg of dumbbell.
  */
 
 const KG = {
-  // Barbell, lower body — the big jumps
-  "back-squat": 5, "romanian-deadlift": 5, "deadlift": 5, "front-squat": 5,
-  "leg-press": 10, "front-squat": 5, "bulgarian-split-squat": 2, "hip-thrust": 5,
+  // Dumbbells — next pair up
+  "arnold-press": 2, "seated-db-press": 2, "flat-db-press": 2,
+  "incline-barbell-press": 2,      // id kept for history; it's a dumbbell press
+  "incline-db-curl": 2, "hammer-curl": 2, "cross-body-hammer-curl": 2, "lateral-raise": 2, "rear-delt-fly": 2,
+  "db-pullover": 2, "incline-db-fly": 2, "flat-db-fly": 2,
+  "bulgarian-split-squat": 2, "romanian-deadlift": 2,
+  "chest-supported-row": 2, "barbell-row": 2, "close-grip-bench": 2,
+  "weighted-dips": 2.5,
 
-  // Barbell, upper body
-  "barbell-row": 2.5, "barbell-curl": 2.5, "ez-curl": 2.5, "flat-barbell-bench": 2.5,
+  // Fixed-weight bars
+  "barbell-curl": 1, "ez-curl": 1,
 
-  // Smith machine — 1.25 kg plates a side
-  "smith-wide-press": 2.5, "close-grip-bench": 2.5,
+  // Cables and Smith — the small plates
+  "cable-fly": 2.5, "cable-upright-row": 2.5, "cable-crunch": 2.5,
+  "face-pull": 2.5, "overhead-cable-ext": 2.5, "rope-pushdown": 2.5,
+  "triceps-pushdown": 2.5, "straight-arm-pulldown": 2.5, "smith-wide-press": 2.5,
+  "pec-deck": 2.5,
 
-  // Dumbbells — next pair up, usually 2 kg
-  // Dumbbells — next pair up. incline-barbell-press keeps its id for history;
-  // the movement has always been dumbbells.
-  "incline-barbell-press": 2, "flat-db-press": 2, "arnold-press": 2, "incline-db-curl": 2, "hammer-curl": 2,
-  "db-pullover": 2, "incline-db-fly": 2, "lateral-raise": 2, "rear-delt-fly": 2,
-  "seated-db-press": 2,
-
-  // Cables and stacks — one pin
-  "cable-fly": 2.5, "seated-cable-row": 5, "wide-grip-pulldown": 5,
-  "straight-arm-pulldown": 2.5, "rope-pushdown": 2.5, "overhead-cable-ext": 2.5,
-  "cable-upright-row": 2.5, "face-pull": 2.5, "single-arm-pulldown": 2.5,
-  "chest-supported-row": 5, "pec-deck": 5, "triceps-pushdown": 2.5,
+  // Stacks and plate-loaded
+  "back-squat": 5, "front-squat": 5, "deadlift": 5, "hip-thrust": 5,
   "leg-extension": 5, "lying-leg-curl": 5, "standing-calf-raise": 5,
-  "cable-crunch": 5, "weighted-dips": 2.5, "machine-chest-press": 5, "seated-calf-raise": 5, "flat-db-fly": 2,
+  "seated-calf-raise": 5, "wide-grip-pulldown": 5, "seated-cable-row": 5,
+  "single-arm-pulldown": 5, "machine-chest-press": 5, "flat-barbell-bench": 2.5,
+  "leg-press": 10, "hack-squat": 5,
 };
 
 export const incrementFor = (id) => KG[id] ?? 2.5;
 
-/* Top of the prescribed range: "8-10" -> 10, "15" -> 15, "12 / side" -> 12. */
-export function targetReps(reps) {
-  if (!reps) return null;
-  if (/amrap/i.test(reps)) return "amrap";
+const clean = (n) => Math.round(n * 100) / 100;
+const onGrid = (w, step) => clean(Math.round(w / step) * step);
+/* Never propose a weight that doesn't exist. Dumbbells live on a 2 kg grid,
+   so a +10% or +increment calculation must always snap back onto it. */
+const gridUp = (w, step) => clean(Math.ceil(clean(w / step)) * step);
+
+/* "8-10" -> {min:8,max:10}; "15" -> {min:15,max:15}; "AMRAP" -> {amrap:true} */
+export function parseRange(reps) {
+  if (!reps) return {};
+  if (/amrap/i.test(reps)) return { amrap: true };
   const nums = String(reps).match(/\d+/g);
-  if (!nums) return null;
-  return Math.max(...nums.map(Number));
+  if (!nums) return {};
+  const ns = nums.map(Number);
+  return { min: Math.min(...ns), max: Math.max(...ns) };
 }
+
+const topWeightOf = (h) => {
+  const w = h.sets.map((s) => Number(s.weight)).filter((x) => !isNaN(x));
+  return w.length ? Math.max(...w) : 0;
+};
+const repsOf = (h) => h.sets.map((s) => Number(s.reps)).filter((x) => !isNaN(x));
+const totalOf = (h) => repsOf(h).reduce((a, b) => a + b, 0);
 
 /*
  * history: [{ performed_on, sets: [{ weight, reps }] }], newest first.
- * Returns { weight, kind, reason } or null when there's nothing to go on.
+ * Returns { weight, kind: "up"|"hold"|"deload", reason } or null.
  */
 export function suggest({ exerciseId, prescribedReps, history }) {
-  const past = (history || []).filter((h) => h.sets.some((s) => s.reps != null));
+  const past = (history || []).filter((h) => repsOf(h).length);
   if (!past.length) return null;
 
   const last = past[0];
-  const target = targetReps(prescribedReps);
+  const { min: minT, max: maxT, amrap } = parseRange(prescribedReps);
   const inc = incrementFor(exerciseId);
-  const weights = last.sets.map((s) => Number(s.weight)).filter((w) => !isNaN(w));
-  const topWeight = weights.length ? Math.max(...weights) : 0;
-  const reps = last.sets.map((s) => Number(s.reps)).filter((r) => !isNaN(r));
-  if (!reps.length) return null;
-
+  const topWeight = topWeightOf(last);
+  const reps = repsOf(last);
   const worst = Math.min(...reps);
+  const total = reps.reduce((a, b) => a + b, 0);
 
-  // Bodyweight work: add reps until it's silly, then start loading.
+  // Bodyweight: add reps until it's silly, then start loading.
   if (topWeight === 0) {
-    if (target === "amrap" || target == null) {
-      return worst >= 15
-        ? { weight: 5, kind: "up", reason: `${worst}+ reps bodyweight — time to add a belt` }
-        : { weight: 0, kind: "hold", reason: `${reps.join("/")} last time — keep adding reps` };
-    }
+    return worst >= 15
+      ? { weight: 5, kind: "up", reason: `${worst}+ reps bodyweight — time to add a belt` }
+      : { weight: 0, kind: "hold", reason: `${reps.join("/")} last time — keep adding reps` };
   }
 
-  if (target === "amrap") {
+  if (amrap) {
     return worst >= 15
-      ? { weight: topWeight + inc, kind: "up", reason: `${worst}+ reps — add ${inc} kg` }
+      ? { weight: gridUp(topWeight + inc, inc), kind: "up", reason: `${worst}+ reps — add ${inc} kg` }
       : { weight: topWeight, kind: "hold", reason: `${reps.join("/")} last time` };
   }
 
-  const cleared = target != null && reps.every((r) => r >= target);
-  if (cleared) {
+  // 1. Cleared the top of the range on every set — earned it.
+  if (maxT != null && reps.every((r) => r >= maxT)) {
     return {
-      weight: Math.round((topWeight + inc) * 2) / 2,
+      weight: gridUp(topWeight + inc, inc),
       kind: "up",
-      reason: `${reps.length}×${target} last time — up ${inc} kg`,
+      reason: `${reps.length}×${maxT} last time — up ${inc} kg`,
     };
   }
 
-  // Stalled twice at the same weight? Back off rather than grinding a third time.
-  const prior = past[1];
-  if (prior) {
-    const priorTop = Math.max(...prior.sets.map((s) => Number(s.weight)).filter((w) => !isNaN(w)), 0);
-    const priorReps = prior.sets.map((s) => Number(s.reps)).filter((r) => !isNaN(r));
-    const priorMissed = target != null && priorReps.length && priorReps.some((r) => r < target);
-    if (priorTop === topWeight && priorMissed) {
-      const deload = Math.round(topWeight * 0.9 * 2) / 2;
-      return {
-        weight: deload,
-        kind: "deload",
-        reason: `stalled twice at ${topWeight} — drop to ${deload} and rebuild`,
-      };
-    }
+  // The CURRENT RUN at this weight: consecutive recent sessions only.
+  // Filtering the whole history instead would drag in a session from months
+  // ago at the same weight and call a brand-new jump a stall.
+  const run = [];
+  for (const h of past) {
+    if (topWeightOf(h) !== topWeight) break;
+    run.push(h);
+  }
+  const prevSame = run[1];
+  const gained = prevSame ? total - totalOf(prevSame) : null;
+  const improving = gained == null || gained > 0;
+
+  // 2. Deload — only on genuine evidence, never on "didn't hit the top".
+  const belowMin = minT != null && worst < minT;
+  const prevBelowMin = prevSame && minT != null && Math.min(...repsOf(prevSame)) < minT;
+
+  const stalledOut =
+    (belowMin && prevBelowMin && !improving) ||
+    (run.length >= 3 && !improving && total <= totalOf(run[2]));
+
+  if (stalledOut) {
+    let deload = onGrid(topWeight * 0.9, inc);
+    if (deload >= topWeight) deload = clean(topWeight - inc);   // must actually drop
+    return {
+      weight: deload,
+      kind: "deload",
+      reason: `${run.length} sessions at ${topWeight} with no gain — drop to ${deload} and rebuild`,
+    };
   }
 
-  const shortfall = target - worst;
-  return {
-    weight: topWeight,
-    kind: "hold",
-    reason: shortfall === 1
-      ? `one rep short last time — hold ${topWeight} kg`
-      : `${reps.join("/")} last time — hold for ${target}s`,
-  };
+  // 3. Hold and chase reps. The normal state.
+  let why;
+  if (gained != null && gained > 0) why = `+${gained} reps on last time — hold ${topWeight} and keep going`;
+  else if (maxT != null && worst === maxT - 1) why = `one rep short — hold ${topWeight} for ${reps.length}×${maxT}`;
+  else why = `${reps.join("/")} last time — hold ${topWeight} for ${reps.length}×${maxT ?? minT}`;
+
+  return { weight: topWeight, kind: "hold", reason: why };
 }
