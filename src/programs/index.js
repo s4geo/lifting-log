@@ -1,9 +1,12 @@
-import { program as arnold6 } from "./arnold6";
-import { program as arnold6v1 } from "./arnold6.v1";          // frozen — delete this line and its entry below if the file isn't in your repo
+/*
+ * Only these three files are imported, so the build cannot fail on a module
+ * that isn't in your repo. To bring back arnold-6day or the upper/lower
+ * example, add its import here and uncomment its entry below.
+ */
 import { program as arnoldGym6 } from "./arnoldgym6";
 import { program as arnoldGym6v1 } from "./arnoldgym6.v1";    // frozen
 import { program as arnieJunior } from "./arniejunior";
-import { program as upperLower } from "./template";           // example — delete this line and its entry below if you removed the file
+import { program as arnieShred } from "./arnieshred";
 
 /*
  * Registry of every programme you can start a cycle from.
@@ -16,9 +19,11 @@ export const PROGRAMS = {
   [`${arnoldGym6.id}@${arnoldGym6.version}`]: arnoldGym6,
   [`${arnoldGym6v1.id}@${arnoldGym6v1.version}`]: arnoldGym6v1,
   [`${arnieJunior.id}@${arnieJunior.version}`]: arnieJunior,
-  [`${arnold6.id}@${arnold6.version}`]: arnold6,
-  [`${arnold6v1.id}@${arnold6v1.version}`]: arnold6v1,
-  [`${upperLower.id}@${upperLower.version}`]: upperLower,
+  [`${arnieShred.id}@${arnieShred.version}`]: arnieShred,
+  // Older programmes: uncomment a line only if that file is in src/programs/.
+  // Import it at the top too. Without them, sessions logged under those
+  // programmes still keep every set — they just show as "retired session".
+  // [`${arnold6.id}@${arnold6.version}`]: arnold6,
 };
 
 export const programKey = (id, version) => `${id}@${version}`;
