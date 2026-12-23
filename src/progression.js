@@ -5,9 +5,8 @@
  * you've earned the next weight. Short of that you repeat the weight and chase
  * reps — which is the normal state, not a problem.
  *
- * A deload is only proposed on real evidence of stalling: reps going backwards
- * or flat over several sessions at the same weight, or failing to reach even
- * the BOTTOM of the range twice running. Improving within the range is
+ * A deload is only proposed when you keep missing the BOTTOM of the range at the
+ * same weight without improving. Flat but inside the range means push for reps. Improving within the range is
  * progress and is never treated as a stall.
  *
  * Increments are the real step for that movement in your gym, taken from what
@@ -26,10 +25,10 @@ const KG = {
   "weighted-dips": 2.5,
 
   // Fixed-weight bars
-  "barbell-curl": 1, "ez-curl": 1,
+  "barbell-curl": 1, "ez-curl": 2, "skull-crusher": 2,
 
   // Cables and Smith — the small plates
-  "cable-fly": 2.5, "cable-upright-row": 2.5, "cable-crunch": 2.5,
+  "cable-fly": 2.5, "cable-curl": 2.5, "cable-upright-row": 2.5, "cable-crunch": 2.5,
   "face-pull": 2.5, "overhead-cable-ext": 2.5, "rope-pushdown": 2.5,
   "triceps-pushdown": 2.5, "straight-arm-pulldown": 2.5, "smith-wide-press": 2.5,
   "pec-deck": 2.5,
@@ -41,6 +40,10 @@ const KG = {
   "single-arm-pulldown": 5, "machine-chest-press": 5, "flat-barbell-bench": 2.5,
   "leg-press": 10, "hack-squat": 5,
 };
+
+/* Bodyweight ab work: progress by reps, never by load. */
+const BODYWEIGHT = new Set(["ab-curl-centre", "ab-curl-side", "dips"]);
+export const isBodyweight = (id) => BODYWEIGHT.has(id);
 
 export const incrementFor = (id) => KG[id] ?? 2.5;
 
@@ -60,12 +63,21 @@ export function parseRange(reps) {
   return { min: Math.min(...ns), max: Math.max(...ns) };
 }
 
-const topWeightOf = (h) => {
-  const w = h.sets.map((s) => Number(s.weight)).filter((x) => !isNaN(x));
-  return w.length ? Math.max(...w) : 0;
+/* Blank or zero reps mean "not logged", never a failed set. */
+const logged = (h) => h.sets.filter((s) => Number(s.reps) > 0);
+/* The weight used for most sets (heavier wins a tie), so one trial set at the
+   next weight, or one typo, does not become the working weight. */
+const workingWeightOf = (h) => {
+  const n = new Map();
+  logged(h).forEach((s) => { const w = Number(s.weight) || 0; n.set(w, (n.get(w) || 0) + 1); });
+  return [...n].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0]?.[0] ?? 0;
 };
-const repsOf = (h) => h.sets.map((s) => Number(s.reps)).filter((x) => !isNaN(x));
-const totalOf = (h) => repsOf(h).reduce((a, b) => a + b, 0);
+const repsOf = (h) => {
+  const w = workingWeightOf(h);
+  return logged(h).filter((s) => (Number(s.weight) || 0) === w).map((s) => Number(s.reps));
+};
+/* Per set, because the same lift can be 3 sets in one session and 5 in another. */
+const averageOf = (h) => { const r = repsOf(h); return r.reduce((a, b) => a + b, 0) / r.length; };
 
 /*
  * history: [{ performed_on, sets: [{ weight, reps }] }], newest first.
@@ -78,13 +90,17 @@ export function suggest({ exerciseId, prescribedReps, history }) {
   const last = past[0];
   const { min: minT, max: maxT, amrap } = parseRange(prescribedReps);
   const inc = incrementFor(exerciseId);
-  const topWeight = topWeightOf(last);
+  const workWeight = workingWeightOf(last);
   const reps = repsOf(last);
   const worst = Math.min(...reps);
-  const total = reps.reduce((a, b) => a + b, 0);
+  const average = averageOf(last);
+
+  if (isBodyweight(exerciseId) && workWeight === 0) {
+    return { weight: 0, kind: "hold", reason: `${reps.join("/")} last time — add a rep or two` };
+  }
 
   // Bodyweight: add reps until it's silly, then start loading.
-  if (topWeight === 0) {
+  if (workWeight === 0) {
     return worst >= 15
       ? { weight: 5, kind: "up", reason: `${worst}+ reps bodyweight — time to add a belt` }
       : { weight: 0, kind: "hold", reason: `${reps.join("/")} last time — keep adding reps` };
@@ -92,14 +108,14 @@ export function suggest({ exerciseId, prescribedReps, history }) {
 
   if (amrap) {
     return worst >= 15
-      ? { weight: gridUp(topWeight + inc, inc), kind: "up", reason: `${worst}+ reps — add ${inc} kg` }
-      : { weight: topWeight, kind: "hold", reason: `${reps.join("/")} last time` };
+      ? { weight: gridUp(workWeight + inc, inc), kind: "up", reason: `${worst}+ reps — add ${inc} kg` }
+      : { weight: workWeight, kind: "hold", reason: `${reps.join("/")} last time` };
   }
 
   // 1. Cleared the top of the range on every set — earned it.
   if (maxT != null && reps.every((r) => r >= maxT)) {
     return {
-      weight: gridUp(topWeight + inc, inc),
+      weight: gridUp(workWeight + inc, inc),
       kind: "up",
       reason: `${reps.length}×${maxT} last time — up ${inc} kg`,
     };
@@ -110,36 +126,36 @@ export function suggest({ exerciseId, prescribedReps, history }) {
   // ago at the same weight and call a brand-new jump a stall.
   const run = [];
   for (const h of past) {
-    if (topWeightOf(h) !== topWeight) break;
+    if (workingWeightOf(h) !== workWeight) break;
     run.push(h);
   }
   const prevSame = run[1];
-  const gained = prevSame ? total - totalOf(prevSame) : null;
+  const gained = prevSame ? average - averageOf(prevSame) : null;
   const improving = gained == null || gained > 0;
 
   // 2. Deload — only on genuine evidence, never on "didn't hit the top".
   const belowMin = minT != null && worst < minT;
   const prevBelowMin = prevSame && minT != null && Math.min(...repsOf(prevSame)) < minT;
 
-  const stalledOut =
-    (belowMin && prevBelowMin && !improving) ||
-    (run.length >= 3 && !improving && total <= totalOf(run[2]));
+  const stalledOut = belowMin && prevBelowMin && !improving;
 
   if (stalledOut) {
-    let deload = onGrid(topWeight * 0.9, inc);
-    if (deload >= topWeight) deload = clean(topWeight - inc);   // must actually drop
+    let deload = onGrid(workWeight * 0.9, inc);
+    if (deload >= workWeight) deload = clean(workWeight - inc);   // must actually drop
     return {
       weight: deload,
       kind: "deload",
-      reason: `${run.length} sessions at ${topWeight} with no gain — drop to ${deload} and rebuild`,
+      reason: `${run.length} sessions at ${workWeight} with no gain — drop to ${deload} and rebuild`,
     };
   }
 
   // 3. Hold and chase reps. The normal state.
+  const flat = run.length >= 3 && average <= averageOf(run[2]);
   let why;
-  if (gained != null && gained > 0) why = `+${gained} reps on last time — hold ${topWeight} and keep going`;
-  else if (maxT != null && worst === maxT - 1) why = `one rep short — hold ${topWeight} for ${reps.length}×${maxT}`;
-  else why = `${reps.join("/")} last time — hold ${topWeight} for ${reps.length}×${maxT ?? minT}`;
+  if (gained != null && gained > 0) why = `more reps than last time — hold ${workWeight} and keep going`;
+  else if (flat) why = `no gain over ${run.length} sessions — hold ${workWeight} and push past ${Math.max(...reps)} reps`;
+  else if (maxT != null && worst === maxT - 1) why = `one rep short — hold ${workWeight} until every set hits ${maxT}`;
+  else why = `${reps.join("/")} last time — hold ${workWeight} until every set hits ${maxT ?? minT}`;
 
-  return { weight: topWeight, kind: "hold", reason: why };
+  return { weight: workWeight, kind: "hold", reason: why };
 }
