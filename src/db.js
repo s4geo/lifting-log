@@ -71,8 +71,12 @@ export const listCycles = () => db.cycles.toArray();
 
 export async function activeCycle() {
   const all = await db.cycles.toArray();
-  const live = all.filter((c) => c.status === "active");
-  live.sort((a, b) => (b.started_on || "").localeCompare(a.started_on || ""));
+  // Skip cycles whose programme isn't in this build: they can't be opened, and
+  // must never hide one that can. Two started the same day: newest change wins.
+  const live = all.filter((c) => c.status === "active" && getProgram(c.program_id, c.program_version));
+  live.sort((a, b) =>
+    (b.started_on || "").localeCompare(a.started_on || "") ||
+    (b.updated_at || "").localeCompare(a.updated_at || ""));
   return live[0] || null;
 }
 

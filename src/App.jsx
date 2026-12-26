@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { C, display, mono } from "./theme";
 import { getProgram, slotAt, totalSlots } from "./programs";
-import { db, sessionForSlot, requestPersistence, activeCycle, startCycle } from "./db";
+import { db, sessionForSlot, requestPersistence, activeCycle, importAll } from "./db";
 import { supabase, syncConfigured, startAutoSync, pendingCount, syncNow } from "./sync";
 import { subscribe as subscribeStatus, noteAuth, notePending } from "./status";
 import { StatusBar } from "./components";
@@ -25,11 +25,10 @@ export default function App() {
   useEffect(() => subscribeStatus(setStatus), []);
 
   const reload = useCallback(async () => {
-    let c = await activeCycle();
-    // First run: nobody has started anything, so open the default programme.
-    if (!c) c = await startCycle({ program_id: "arnold-6day", program_version: 1, name: "arnold_6day_1" });
+    // May be null: the app never starts a cycle by itself, you choose one.
+    const c = await activeCycle();
     setCycle(c);
-    setSessions(await db.sessions.where("cycle_id").equals(c.id).toArray());
+    setSessions(c ? await db.sessions.where("cycle_id").equals(c.id).toArray() : []);
     const p = await pendingCount();
     setPending(p);
     notePending(p);
@@ -133,18 +132,32 @@ export default function App() {
   })();
 
   if (!ready) return <div style={{ padding: 24, color: C.steel }}>Loading…</div>;
-  if (!program)
+  // Between cycles there is nothing to show on the block screen, so offer the ways
+  // forward. Cycles, Progress and Data status don't need a running programme.
+  if (!program && !["cycles", "progress", "status"].includes(view.name)) {
+    const other = { marginTop: 20, padding: 0, border: "none", background: "none", color: C.steel, fontSize: 14, textDecoration: "underline", display: "block" };
     return (
-      <div style={{ background: C.iron, minHeight: "100vh", padding: 24, color: C.chalk, fontFamily: "'Barlow', system-ui, sans-serif" }}>
-        <p style={{ color: C.steel, lineHeight: 1.5 }}>
-          This cycle runs <strong style={{ color: C.chalk }}>{cycle?.program_id} v{cycle?.program_version}</strong>, which isn't in
-          this build. Your data is safe — the definition just isn't loaded.
-        </p>
-        <button onClick={() => setView({ name: "cycles" })} style={{ marginTop: 16, padding: "12px 20px", borderRadius: 2, border: "none", background: C.chalk, color: C.iron, fontWeight: 600 }}>
-          Open cycles
+      <div style={{ background: C.iron, minHeight: "100vh", padding: 24, paddingTop: "calc(env(safe-area-inset-top) + 24px)", color: C.chalk, fontFamily: "'Barlow', system-ui, sans-serif" }}>
+        <h1 style={{ fontFamily: display, fontWeight: 700, fontSize: 38, textTransform: "uppercase", lineHeight: 1, margin: 0 }}>No cycle running</h1>
+        <p style={{ color: C.steel, lineHeight: 1.5 }}>Pick a programme to start your next one. Everything you've logged is kept.</p>
+        <button onClick={() => setView({ name: "cycles" })} style={{ marginTop: 8, padding: "12px 20px", borderRadius: 2, border: "none", background: C.chalk, color: C.iron, fontWeight: 600 }}>
+          Choose a programme
         </button>
+        <button onClick={() => setView({ name: "progress" })} style={other}>Progress</button>
+        <button onClick={() => setView({ name: "status" })} style={other}>Data status</button>
+        {!email && <button onClick={signIn} style={other}>Sign in</button>}
+        <label style={{ ...other, cursor: "pointer" }}>
+          Restore a backup file
+          <input type="file" accept="application/json" style={{ display: "none" }} onChange={async (e) => {
+            const f = e.target.files?.[0];
+            if (!f) return;
+            try { await importAll(JSON.parse(await f.text())); await reload(); }
+            catch { alert("Couldn't read that. It should be the JSON file this app exports."); }
+          }} />
+        </label>
       </div>
     );
+  }
 
   return (
     <div style={{ background: C.iron, minHeight: "100vh", fontFamily: "'Barlow', system-ui, sans-serif", paddingTop: "env(safe-area-inset-top)" }}>
