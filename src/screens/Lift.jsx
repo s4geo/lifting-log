@@ -107,7 +107,7 @@ export default function Lift({ program, session, back }) {
           return (
             <div key={gi} style={{ background: C.plate, borderLeft: `3px solid ${isSS ? phase.color : C.rack}`, borderRadius: 2, padding: "14px 16px", marginBottom: 12 }}>
               <div className="row" style={{ justifyContent: "space-between", alignItems: "baseline" }}>
-                <Eyebrow color={isSS ? phase.color : C.steel}>{isSS ? `Superset · ${rounds} rounds` : "Straight sets"}</Eyebrow>
+                <Eyebrow color={isSS ? phase.color : C.steel}>{isSS ? `${g.items.length > 2 ? "Tri-set" : "Superset"} · ${rounds} rounds` : "Straight sets"}</Eyebrow>
                 <span style={{ fontFamily: mono, color: C.steel, fontSize: 12 }}>{rest}s rest</span>
               </div>
 
@@ -138,7 +138,7 @@ export default function Lift({ program, session, back }) {
                 );
               })}
 
-              {isSS && <div style={{ color: C.steel, fontSize: 12, marginTop: 6 }}>Straight from a into b, no rest. Rest {rest}s after b.</div>}
+              {isSS && <div style={{ color: C.steel, fontSize: 12, marginTop: 6 }}>{g.items.length > 2 ? `a, b, c back to back, no rest. Rest ${rest}s after c.` : `Straight from a into b, no rest. Rest ${rest}s after b.`}</div>}
 
               <div style={{ marginTop: 12 }}>
                 {Array.from({ length: rounds }).map((_, si) => (

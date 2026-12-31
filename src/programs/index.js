@@ -8,6 +8,7 @@ import { program as arnoldGym6v1 } from "./arnoldgym6.v1";    // frozen
 import { program as arnoldGym6v2 } from "./arnoldgym6.v2";    // frozen — your 53 logged sessions
 import { program as arnieJunior } from "./arniejunior";
 import { program as arnieShred } from "./arnieshred";
+import { program as arnieHoliday } from "./arnieholiday";
 
 /*
  * Registry of every programme you can start a cycle from.
@@ -22,6 +23,7 @@ export const PROGRAMS = {
   [`${arnoldGym6v2.id}@${arnoldGym6v2.version}`]: arnoldGym6v2,
   [`${arnieJunior.id}@${arnieJunior.version}`]: arnieJunior,
   [`${arnieShred.id}@${arnieShred.version}`]: arnieShred,
+  [`${arnieHoliday.id}@${arnieHoliday.version}`]: arnieHoliday,
   // Older programmes: uncomment a line only if that file is in src/programs/.
   // Import it at the top too. Without them, sessions logged under those
   // programmes still keep every set — they just show as "retired session".

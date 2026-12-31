@@ -18,7 +18,7 @@ const KG = {
   // Dumbbells — next pair up
   "arnold-press": 2, "seated-db-press": 2, "flat-db-press": 2,
   "incline-barbell-press": 2,      // id kept for history; it's a dumbbell press
-  "incline-db-curl": 2, "hammer-curl": 2, "cross-body-hammer-curl": 2, "lateral-raise": 2, "rear-delt-fly": 2,
+  "incline-db-curl": 2, "hammer-curl": 2, "cross-body-hammer-curl": 2, "lateral-raise": 2, "lying-lateral-raise": 2, "single-leg-calf-raise": 2, "front-raise": 2, "concentration-curl": 2, "rear-delt-fly": 2,
   "db-pullover": 2, "incline-db-fly": 2, "flat-db-fly": 2,
   "bulgarian-split-squat": 2, "romanian-deadlift": 2,
   "chest-supported-row": 2, "barbell-row": 2, "close-grip-bench": 2,
