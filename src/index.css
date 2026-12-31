@@ -3,6 +3,9 @@ html, body { margin: 0; padding: 0; background: #15171A; -webkit-text-size-adjus
 body { overscroll-behavior-y: none; }
 button { cursor: pointer; font-family: inherit; }
 input, textarea, select { font-family: inherit; outline: none; }
+/* iOS zooms the whole page when you tap a box whose text is under 16px, which
+   throws the scroll position off. !important because sizes are set inline. */
+input, textarea, select { font-size: 16px !important; }
 input::placeholder, textarea::placeholder { color: #8B939C; opacity: .6; }
 button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid #ECE7DC; outline-offset: 2px; }
 .row { display: flex; align-items: center; }

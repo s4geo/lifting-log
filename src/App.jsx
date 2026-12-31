@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState, useLayoutEffect } from "react";
 import { C, display, mono } from "./theme";
 import { getProgram, slotAt, totalSlots } from "./programs";
 import { db, sessionForSlot, requestPersistence, activeCycle, importAll } from "./db";
@@ -17,6 +17,9 @@ export default function App() {
   const [sessions, setSessions] = useState([]);
   const [cycle, setCycle] = useState(null);
   const [view, setView] = useState({ name: "home" });
+  // Every screen shares one page, so start each at the top rather than wherever
+  // the last one was scrolled to.
+  useLayoutEffect(() => { window.scrollTo(0, 0); }, [view.name, view.session?.id]);
   const [syncStatus, setSyncStatus] = useState(syncConfigured() ? "local" : "local");
   const [pending, setPending] = useState(0);
   const [email, setEmail] = useState(null);
